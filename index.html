@@ -44,4 +44,110 @@ $('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify({app:'Leisure',ver
 $('importBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(!Array.isArray(d.items))throw Error();if(confirm('اطلاعات فعلی با فایل جایگزین شود؟')){items=d.items;save();$('backupMsg').textContent='بازیابی انجام شد.'}}catch(err){$('backupMsg').textContent='فایل معتبر نیست.'}e.target.value=''};
 $('themeBtn').onclick=()=>{let light=document.body.dataset.theme!=='light';document.body.dataset.theme=light?'light':'dark';document.documentElement.style.setProperty('--bg',light?'#edf2f8':'#0b1220');document.documentElement.style.setProperty('--panel',light?'#fff':'#121d2e');document.documentElement.style.setProperty('--panel2',light?'#e8eef7':'#19263a');document.documentElement.style.setProperty('--text',light?'#172338':'#eef4ff');document.documentElement.style.setProperty('--muted',light?'#65758c':'#9aabc2');document.documentElement.style.setProperty('--line',light?'#d4deeb':'#29384e')};
 $('greeting').textContent='امروز برای خودت چه برنامه‌ای داری؟';render();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-</script></body></html>
+</script>
+<style>
+.extra-tools{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.extra-tools button{font-size:12px}.extra-panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0}.extra-panel h3{margin:0 0 8px;font-size:16px}.activity .rating{color:#ffd477;font-size:12px}.activity img.memory-photo{width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-top:8px}.week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.week-cell{min-height:90px;padding:5px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;font-size:11px;overflow:hidden}.week-cell b{display:block;margin-bottom:4px}.week-cell button{display:block;width:100%;padding:3px;margin:3px 0;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.extra-input{display:grid;gap:5px;margin:9px 0}.extra-input label{font-size:12px;color:var(--muted)}.extra-input input,.extra-input select{width:100%}.view-switch{display:flex;gap:6px;flex-wrap:wrap}.view-switch button{padding:6px 10px;font-size:12px}@media(max-width:560px){.week-cell{min-height:76px;padding:3px}.week-cell button{font-size:9px;padding:2px}.extra-panel{padding:11px}}
+</style>
+<div id="leisureExtras" class="extra-panel">
+ <div class="section-head"><h3>ابزارهای تکمیلی Leisure</h3><span class="pill">نسخه توسعه‌یافته</span></div>
+ <div class="extra-tools">
+  <button class="secondary" id="notifyEnable">فعال‌سازی یادآوری</button>
+  <button class="secondary" id="wrappedBtn">گزارش سالانه</button>
+  <button class="secondary" id="languageBtn">English / فارسی</button>
+ </div>
+ <p class="muted" id="notifyStatus">یادآوری‌ها پس از اجازه مرورگر، هنگام باز بودن برنامه بررسی می‌شوند.</p>
+ <div id="wrappedResult" class="hidden"></div>
+</div>
+<script>
+/* Leisure extended features. Existing records are retained and enriched without a destructive migration. */
+(function(){
+ const $x=id=>document.getElementById(id);
+ let calMode='month', lang='fa', notifyTimer=null;
+ const categories=['بازی','فیلم و سریال','کتاب','موسیقی','گردش','ورزش','یادگیری','اجتماعی','تجربه جدید','سایر'];
+ function jalali(gdate){
+  const g=new Date(gdate+'T12:00:00');let gy=g.getFullYear(),gm=g.getMonth()+1,gd=g.getDate();
+  const gdm=[0,31,(gy%4===0&&gy%100!==0)||gy%400===0?29:28,31,30,31,30,31,31,30,31,30,31];
+  let gy2=gy-1600,gm2=gm-1,gd2=gd-1;
+  let days=365*gy2+Math.floor((gy2+3)/4)-Math.floor((gy2+99)/100)+Math.floor((gy2+399)/400);
+  for(let i=0;i<gm2;i++)days+=gdm[i+1];days+=gd2;
+  let j=days-79,jnp=Math.floor(j/12053);j%=12053;
+  let jy=979+33*jnp+4*Math.floor(j/1461);j%=1461;
+  if(j>=366){jy+=Math.floor((j-1)/365);j=(j-1)%365}
+  let jm,jd;if(j<186){jm=1+Math.floor(j/31);jd=1+j%31}else{jm=7+Math.floor((j-186)/30);jd=1+(j-186)%30}
+  return {y:jy,m:jm,d:jd};
+ }
+ function greg(jy,jm,jd){
+  jy+=1595;let days=-355668+365*jy+Math.floor(jy/33)*8+Math.floor((jy%33+3)/4)+jd;
+  if(jm<7)days+=(jm-1)*31;else days+=186+(jm-7)*30;
+  let gy=400*Math.floor(days/146097);days%=146097;
+  if(days>36524){gy+=100*Math.floor(--days/36524);days%=36524;if(days>=365)days++}
+  gy+=4*Math.floor(days/1461);days%=1461;
+  if(days>365){gy+=Math.floor((days-1)/365);days=(days-1)%365}
+  let gd=days+1,leap=(gy%4===0&&gy%100!==0)||gy%400===0,months=[0,31,leap?29:28,31,30,31,30,31,31,30,31,30,31],gm=1;
+  while(gm<=12&&gd>months[gm]){gd-=months[gm];gm++}
+  return [gy,String(gm).padStart(2,'0'),String(gd).padStart(2,'0')].join('-');
+ }
+ const jmonths=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+ const jweek=['ش','ی','د','س','چ','پ','ج'];
+ function jlabel(isoDate){if(!isoDate)return 'بدون تاریخ';let j=jalali(isoDate);return fa(j.d)+' '+jmonths[j.m-1]+' '+fa(j.y)}
+ function fa(n){return new Intl.NumberFormat('fa-IR').format(n)}
+ function enriched(x){return {...x,progress:Number(x.progress||0),rating:Number(x.rating||0),time:x.time||'',photo:x.photo||'',remind:!!x.remind}}
+ // replace card renderer to show all newly supported fields, preserving legacy records.
+ window.card=function(raw){let x=enriched(raw);let st=x.status==='done'?'انجام‌شده':x.status==='later'?'بعداً':'در برنامه';
+ return '<article class="activity" draggable="true" data-dragid="'+safe(x.id)+'"><span class="pill">'+safe(x.category)+'</span><span class="pill">'+st+'</span><h3>'+safe(x.title)+'</h3><p>'+jlabel(x.date)+(x.time?' · '+safe(x.time):'')+' · '+(x.duration?fa(x.duration)+' دقیقه':'مدت نامشخص')+'</p>'+(x.rating?'<div class="rating">امتیاز: '+('★'.repeat(Math.min(5,x.rating)))+'</div>':'')+(x.progress?'<p>پیشرفت: '+fa(x.progress)+'٪</p>':'')+(x.notes?'<p>'+safe(x.notes)+'</p>':'')+(x.photo?'<img class="memory-photo" src="'+x.photo+'" alt="تصویر خاطره">':'')+'<div class="foot"><button class="secondary" onclick="editItem(\''+x.id+'\')">ویرایش</button><button class="secondary" onclick="toggleDone(\''+x.id+'\')">'+(x.status==='done'?'بازگردانی':'انجام شد')+'</button><button class="danger" onclick="removeItem(\''+x.id+'\')">حذف</button></div></article>';
+ };
+ // Additional form controls: time, progress, rating, reminder, image and user-defined category.
+ const form=$x('activityForm'), notes=$x('notes').parentElement;
+ const extra=document.createElement('div');extra.innerHTML='<div class="formgrid"><div class="extra-input"><label>ساعت شروع (اختیاری)</label><input id="xTime" type="time"></div><div class="extra-input"><label>پیشرفت (۰ تا ۱۰۰٪)</label><input id="xProgress" type="number" min="0" max="100" value="0"></div><div class="extra-input"><label>امتیاز تجربه (۱ تا ۵)</label><select id="xRating"><option value="0">ثبت نشده</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div class="extra-input"><label>دسته‌بندی دلخواه</label><input id="xCategory" maxlength="35" placeholder="در صورت نیاز"></div></div><div class="extra-input"><label><input id="xRemind" type="checkbox" style="width:auto"> برای این برنامه یادآوری مرورگر بخواهم</label></div><div class="extra-input"><label>تصویر خاطره (اختیاری)</label><input id="xPhoto" type="file" accept="image/*"><span class="muted" id="xPhotoStatus">تصویر به‌صورت محلی ذخیره می‌شود؛ بهتر است فایل کم‌حجم انتخاب کنی.</span></div>';
+ notes.after(extra);
+ const originalOpen=window.openForm;
+ window.openForm=function(x){originalOpen(x);x=x||{};$x('xTime').value=x.time||'';$x('xProgress').value=x.progress||0;$x('xRating').value=x.rating||0;$x('xCategory').value='';$x('xRemind').checked=!!x.remind;$x('xPhoto').value='';$x('xPhotoStatus').textContent=x.photo?'برای تغییر تصویر، فایل جدید انتخاب کن.':'تصویری انتخاب نشده است.'};
+ let photoData='';
+ $x('xPhoto').addEventListener('change',e=>{let file=e.target.files[0];if(!file)return;if(file.size>1.5*1024*1024){$x('xPhotoStatus').textContent='حجم تصویر بیشتر از ۱.۵ مگابایت است؛ تصویر کوچک‌تری انتخاب کن.';e.target.value='';return}let rd=new FileReader();rd.onload=()=>{photoData=rd.result;$x('xPhotoStatus').textContent='تصویر آماده ذخیره است.'};rd.readAsDataURL(file)});
+ const originalSubmit=form.onsubmit;
+ form.addEventListener('submit',()=>{ /* fields are applied by the wrapped save hook below */ });
+ const oldSave=window.save;
+ window.save=function(){localStorage.setItem('leisure.activities.v1',JSON.stringify(items));try{let req=indexedDB.open('LeisureDB',1);req.onupgradeneeded=()=>{let db=req.result;if(!db.objectStoreNames.contains('state'))db.createObjectStore('state')};req.onsuccess=()=>{let db=req.result;db.transaction('state','readwrite').objectStore('state').put(items,'activities');db.close()}}catch(e){}render()};
+ // Enhance the form submit after the original handler has committed the legacy record.
+ form.addEventListener('submit',()=>{setTimeout(()=>{let id=$x('editId').value;let x=items.find(a=>a.id===id)||items[0];if(!x)return;x.time=$x('xTime').value;x.progress=Math.max(0,Math.min(100,Number($x('xProgress').value)||0));x.rating=Number($x('xRating').value)||0;x.remind=$x('xRemind').checked;if($x('xCategory').value.trim())x.category=$x('xCategory').value.trim();if(photoData)x.photo=photoData;photoData='';window.save()},0)});
+ // Persian calendar: month/week/day modes; records remain ISO dates for compatibility.
+ window.drawCalendar=function(){
+  let j=jalali(iso(viewDate)),jy=j.y,jm=j.m,first=greg(jy,jm,1),offset=(new Date(first+'T12:00:00').getDay()+1)%7;
+  let start=calMode==='month'?new Date(first+'T12:00:00'):new Date(selectedDate+'T12:00:00');
+  if(calMode==='week'){let dow=(start.getDay()+1)%7;start.setDate(start.getDate()-dow)}
+  if(calMode==='day')start=new Date(selectedDate+'T12:00:00');
+  $x('monthLabel').textContent=jmonths[jm-1]+' '+fa(jy)+' · '+new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric'}).format(viewDate);
+  let controls='<div class="view-switch"><button class="secondary" data-mode="day">روزانه</button><button class="secondary" data-mode="week">هفتگی</button><button class="secondary" data-mode="month">ماهانه</button></div>';
+  let out=controls;
+  if(calMode==='month'){
+   out+='<div class="calendar">'+jweek.map(d=>'<div class="dow">'+d+'</div>').join('');
+   for(let i=0;i<offset;i++)out+='<div></div>';
+   let days=jm<=6?31:jm<=11?30:30;
+   for(let d=1;d<=days;d++){let dt=greg(jy,jm,d);if(jm===12&&d===30&&jalali(dt).m!==12)continue;let has=items.some(x=>x.date===dt);out+='<button class="day '+(dt===iso(new Date())?'today ':'')+(has?'has ':'')+(dt===selectedDate?'selected':'')+'" data-day="'+dt+'">'+fa(d)+'</button>'}
+   out+='</div>';
+  }else if(calMode==='week'){
+   out+='<div class="week-grid">';for(let i=0;i<7;i++){let d=new Date(start);d.setDate(start.getDate()+i);let dt=iso(d),jj=jalali(dt);out+='<div class="week-cell" data-dropdate="'+dt+'"><b>'+jweek[i]+' '+fa(jj.d)+'</b>'+items.filter(x=>x.date===dt).map(x=>'<button class="secondary" onclick="editItem(\''+x.id+'\')">'+safe(x.title)+'</button>').join('')+'</div>'}out+='</div>';
+  }else{let dt=selectedDate;out+='<p class="muted">'+jlabel(dt)+'</p><div class="grid">'+items.filter(x=>x.date===dt).map(card).join('')+'</div>'}
+  $x('calendar').innerHTML=out;
+  $x('calendar').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{calMode=b.dataset.mode;drawCalendar()});
+  $x('calendar').querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{selectedDate=b.dataset.day;drawCalendar()});
+  $x('selectedLabel').textContent='فعالیت‌های '+jlabel(selectedDate);
+  let day=items.filter(x=>x.date===selectedDate);$x('dayActivities').innerHTML=day.length?'<div class="grid">'+day.map(card).join('')+'</div>':'<p class="muted">برای این روز فعالیتی ثبت نشده است.</p>';
+  $x('calendar').querySelectorAll('[data-dropdate]').forEach(cell=>{cell.ondragover=e=>e.preventDefault();cell.ondrop=e=>{e.preventDefault();let id=e.dataTransfer.getData('text/plain');items=items.map(x=>x.id===id?{...x,date:cell.dataset.dropdate}:x);save()}});
+ };
+ document.addEventListener('dragstart',e=>{let a=e.target.closest('[data-dragid]');if(a)e.dataTransfer.setData('text/plain',a.dataset.dragid)});
+ // Reminder permissions. Browser notifications are checked while the app is open; no false promise of background alarms.
+ $x('notifyEnable').onclick=async()=>{if(!('Notification'in window)){$x('notifyStatus').textContent='این مرورگر از اعلان پشتیبانی نمی‌کند.';return}let p=await Notification.requestPermission();$x('notifyStatus').textContent=p==='granted'?'یادآوری فعال شد؛ برنامه هنگام باز بودن صفحه زمان‌های ثبت‌شده را بررسی می‌کند.':'اجازه اعلان داده نشد.';if(p==='granted')checkReminders()};
+ function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;let now=new Date(),key='leisure.reminded.'+iso(now);items.filter(x=>x.remind&&x.status==='planned'&&x.date===iso(now)&&x.time).forEach(x=>{let [h,m]=x.time.split(':').map(Number);if(now.getHours()===h&&now.getMinutes()===m&&!sessionStorage.getItem(key+x.id)){new Notification('یادآوری Leisure',{body:x.title});sessionStorage.setItem(key+x.id,'1')}})}
+ if(notifyTimer)clearInterval(notifyTimer);notifyTimer=setInterval(checkReminders,30000);
+ // Annual summary.
+ $x('wrappedBtn').onclick=()=>{let year=jalali(iso(new Date())).y,done=items.filter(x=>x.status==='done'&&x.date&&jalali(x.date).y===year),mins=done.reduce((a,x)=>a+(Number(x.duration)||0),0),cats={};done.forEach(x=>cats[x.category]=(cats[x.category]||0)+1);let top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];let box=$x('wrappedResult');box.classList.toggle('hidden');box.innerHTML='<h3>گزارش سال '+fa(year)+'</h3><p>تجربه‌های تکمیل‌شده: <b>'+fa(done.length)+'</b></p><p>زمان ثبت‌شده: <b>'+fa(Math.floor(mins/60))+' ساعت و '+fa(mins%60)+' دقیقه</b></p><p>دسته محبوب: <b>'+(top?safe(top[0]):'هنوز ثبت نشده')+'</b></p><p class="muted">این گزارش از فعالیت‌های ثبت‌شده در همین دستگاه ساخته شده است.</p>'};
+ // Basic language switch provides a clear state but leaves content labels localized until translations are completed.
+ $x('languageBtn').onclick=()=>{lang=lang==='fa'?'en':'fa';document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr';$x('languageBtn').textContent=lang==='fa'?'English / فارسی':'Switch to فارسی';$x('notifyStatus').textContent=lang==='fa'?'زبان چیدمان به فارسی برگشت.':'Layout direction switched. Full interface translation is not included yet.'};
+ // Offline persistence upgrade: migrate current local data to IndexedDB and recover it if localStorage was cleared.
+ try{let req=indexedDB.open('LeisureDB',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('state'))req.result.createObjectStore('state')};req.onsuccess=()=>{let db=req.result,tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),get=store.get('activities');get.onsuccess=()=>{if(!items.length&&Array.isArray(get.result)){items=get.result;localStorage.setItem('leisure.activities.v1',JSON.stringify(items));render()}else store.put(items,'activities')};db.close()}}catch(e){}
+ render();
+})();
+</script>
+
+</body></html>
