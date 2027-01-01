@@ -17,9 +17,7 @@
 <section id="cinemaView" class="hidden">
  <div class="section-head"><div><h2>🎬 دنیای سینما</h2><p class="muted">فیلم و سریال‌های تازه را کشف کن و به فهرست تماشا اضافه کن.</p></div></div>
  <div class="panel cinema-tools">
-  <div class="field"><label for="tmdbToken">کلید دسترسی TMDB (Read Access Token)</label><input id="tmdbToken" type="password" autocomplete="off" placeholder="توکن را اینجا وارد کن"></div>
-  <div class="cinema-actions"><button id="saveTmdb">ذخیره روی همین دستگاه</button><button class="secondary" id="clearTmdb">پاک‌کردن</button></div>
-  <p id="tmdbStatus" class="muted cinema-note">برای دریافت پوسترها، توکن شخصی TMDB لازم است. این مقدار فقط در حافظه مرورگر همین دستگاه ذخیره می‌شود.</p>
+  <p class="cinema-note" id="tmdbStatus">اتصال اینترنتی بدون نیاز به حساب یا توکن؛ پوسترها و اطلاعات از سرویس عمومی StreamX دریافت می‌شوند.</p>
  </div>
  <div class="cinema-search panel">
   <div class="field"><label for="cinemaQuery">جست‌وجوی فیلم یا سریال</label><input id="cinemaQuery" placeholder="مثلاً Interstellar یا Dark" maxlength="100"></div>
@@ -399,26 +397,68 @@ input:focus,select:focus,textarea:focus{border-color:#f45a70;box-shadow:0 0 0 3p
 </style>
 <script id="leisure-cinema-script">
 (function(){
- const $=id=>document.getElementById(id), TOKEN_KEY='leisure.tmdb.token.v1', LIST_KEY='leisure.watchlist.v1';
- let token=localStorage.getItem(TOKEN_KEY)||'', saved=[];try{saved=JSON.parse(localStorage.getItem(LIST_KEY)||'[]')}catch(e){saved=[]}
+ const $=id=>document.getElementById(id), LIST_KEY='leisure.watchlist.v1';
+ const BASES=['https://api.streamx.qzz.io','https://streamx-api.pages.dev'];
+ let saved=[];try{saved=JSON.parse(localStorage.getItem(LIST_KEY)||'[]')}catch(e){saved=[]}
  let initialized=false;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const img=p=>p&&/^\/[A-Za-z0-9._/-]+$/.test(p)?'https://image.tmdb.org/t/p/w342'+p:'';
- const year=x=>(x.release_date||x.first_air_date||'').slice(0,4)||'سال نامشخص';
- const kind=x=>x.media_type==='tv'?'سریال':x.media_type==='movie'?'فیلم':(x.name?'سریال':'فیلم');
- function status(t){$('tmdbStatus').textContent=t}
+ const title=x=>x.title||x.name||x.originalTitle||'بدون عنوان';
+ const type=x=>x.media_type||x.type||x.kind||(x.name?'series':'movie');
+ const year=x=>String(x.year||x.releaseInfo||x.released||x.release_date||'').slice(0,4)||'سال نامشخص';
+ const rating=x=>Number(x.vote_average??x.imdbRating??x.rating??0);
+ const poster=x=>{
+  let p=x.poster||x.posterUrl||x.images?.poster?.medium||x.images?.poster?.large||x.poster_path||'';
+  if(typeof p==='object')p=p.medium||p.large||p.url||'';
+  if(typeof p==='string'&&p.startsWith('/'))return 'https://api.streamx.qzz.io'+p;
+  return typeof p==='string'&&/^https:\/\//i.test(p)?p:'';
+ };
+ const adult=x=>x.adult===true||x.isAdult===true||/adult|porn|erotic|nsfw/i.test([...(x.genres||[]),x.genre||''].join(' '));
  function saveList(){localStorage.setItem(LIST_KEY,JSON.stringify(saved));renderSaved()}
  function card(x,isSaved){
-  const poster=img(x.poster_path),title=x.title||x.name||'بدون عنوان',rating=Number(x.vote_average||0).toFixed(1);
-  return '<article class="poster-card">'+(poster?'<img loading="lazy" src="'+poster+'" alt="'+esc(title)+'" onerror="this.outerHTML=\'<div class=&quot;poster-placeholder&quot;>🎞</div>\'">':'<div class="poster-placeholder">🎞</div>')+'<div class="poster-info"><h3>'+esc(title)+'</h3><div class="poster-meta">'+kind(x)+' · '+esc(year(x))+' · ★ '+rating+'</div><p>'+esc(x.overview||'خلاصه‌ای برای این عنوان ثبت نشده است.')+'</p><button class="'+(isSaved?'secondary':'')+'" data-cinema-action="'+(isSaved?'remove':'add')+'" data-cinema-id="'+x.id+'" data-cinema-type="'+(x.media_type|| (x.name?'tv':'movie'))+'">'+(isSaved?'حذف از فهرست':'＋ افزودن به فهرست')+'</button></div></article>';
+  const p=poster(x),t=title(x),k=type(x),kind=k==='series'||k==='tv'?'سریال':'فیلم',r=rating(x);
+  return '<article class="poster-card">'+(p?'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(p)+'" alt="'+esc(t)+'" onerror="this.outerHTML=\'<div class=&quot;poster-placeholder&quot;>🎞</div>\'">':'<div class="poster-placeholder">🎞</div>')+'<div class="poster-info"><h3>'+esc(t)+'</h3><div class="poster-meta">'+kind+' · '+esc(year(x))+' · ★ '+(r?r.toFixed(1):'—')+'</div><p>'+esc(x.description||x.overview||x.plot||'خلاصه‌ای برای این عنوان ثبت نشده است.')+'</p><button class="'+(isSaved?'secondary':'')+'" data-cinema-action="'+(isSaved?'remove':'add')+'" data-cinema-id="'+esc(String(x.id||x.imdb_id||''))+'" data-cinema-type="'+esc(k)+'">'+(isSaved?'حذف از فهرست':'＋ افزودن به فهرست')+'</button></div></article>';
  }
- function bindCards(root){root.querySelectorAll('[data-cinema-action]').forEach(b=>b.addEventListener('click',()=>{let id=Number(b.dataset.cinemaId),type=b.dataset.cinemaType;if(b.dataset.cinemaAction==='add'){let source=window.__cinemaResults?.find(x=>Number(x.id)===id&&((x.media_type|| (x.name?'tv':'movie'))===type));if(source&&!saved.some(x=>x.id===id&&x.media_type===type)){saved.unshift({...source,media_type:type});saveList();b.textContent='در فهرست توست';b.classList.add('secondary')}}else{saved=saved.filter(x=>!(x.id===id&&x.media_type===type));saveList();renderResults(window.__cinemaResults||[])}}))}
- function renderResults(rows){window.__cinemaResults=rows;$('cinemaCount').textContent=rows.length?rows.length+' نتیجه':'';$('cinemaResults').innerHTML=rows.length?rows.map(x=>card(x,saved.some(s=>s.id===x.id&&s.media_type===(x.media_type||(x.name?'tv':'movie'))))).join(''):'<div class="empty">نتیجه‌ای پیدا نشد. عبارت دیگری را امتحان کن.</div>';bindCards($('cinemaResults'))}
- function renderSaved(){$('watchCount').textContent=saved.length?saved.length+' عنوان':'';$('watchlist').innerHTML=saved.length?saved.map(x=>card(x,true)).join(''):'<div class="empty">هنوز چیزی به فهرستت اضافه نکرده‌ای.</div>';bindCards($('watchlist'))}
- async function request(path){if(!token)throw new Error('ابتدا توکن TMDB را وارد و ذخیره کن.');const r=await fetch('https://api.themoviedb.org/3'+path,{headers:{Authorization:'Bearer '+token,accept:'application/json'}});if(!r.ok){if(r.status===401)throw new Error('توکن معتبر نیست؛ مقدار را بررسی کن.');if(r.status===429)throw new Error('درخواست‌ها زیاد شده‌اند؛ کمی بعد دوباره تلاش کن.');throw new Error('دریافت اطلاعات ناموفق بود ('+r.status+').')}return r.json()}
- async function loadTrending(){ $('cinemaHeading').textContent='محبوب‌های این هفته';$('cinemaResults').innerHTML='<div class="cinema-loading">در حال دریافت پوسترها…</div>';try{let d=await request('/trending/all/week?language=fa-IR');renderResults((d.results||[]).filter(x=>(x.media_type==='movie'||x.media_type==='tv')&&x.adult!==true))}catch(e){$('cinemaResults').innerHTML='<div class="cinema-error">'+esc(e.message)+'</div>'}}
- async function search(){let q=$('cinemaQuery').value.trim();if(!q){loadTrending();return}$('cinemaHeading').textContent='نتایج جست‌وجو';$('cinemaResults').innerHTML='<div class="cinema-loading">در حال جست‌وجو…</div>';try{let type=$('cinemaType').value,endpoint=type==='multi'?'/search/multi':'/search/'+type;let d=await request(endpoint+'?query='+encodeURIComponent(q)+'&include_adult=false&language=fa-IR&page=1');renderResults((d.results||[]).filter(x=>x.media_type!=='person'&&x.adult!==true))}catch(e){$('cinemaResults').innerHTML='<div class="cinema-error">'+esc(e.message)+'</div>'}}
- function init(){if(!initialized){initialized=true;$('tmdbToken').value=token;$('saveTmdb').onclick=()=>{token=$('tmdbToken').value.trim();if(token){localStorage.setItem(TOKEN_KEY,token);status('توکن روی همین دستگاه ذخیره شد. حالا می‌توانی جست‌وجو کنی.');loadTrending()}else status('توکن خالی است.')};$('clearTmdb').onclick=()=>{token='';localStorage.removeItem(TOKEN_KEY);$('tmdbToken').value='';status('توکن از این دستگاه پاک شد.');$('cinemaResults').innerHTML='<div class="empty">برای دریافت پوسترها، توکن TMDB را وارد کن.</div>'};$('cinemaSearch').onclick=search;$('cinemaTrending').onclick=loadTrending;$('cinemaQuery').addEventListener('keydown',e=>{if(e.key==='Enter')search()})}renderSaved();if(token&&$('cinemaResults').textContent.includes('ابتدا توکن'))loadTrending()}
+ function bindCards(root){root.querySelectorAll('[data-cinema-action]').forEach(b=>b.addEventListener('click',()=>{
+  const id=String(b.dataset.cinemaId),k=b.dataset.cinemaType;
+  if(b.dataset.cinemaAction==='add'){
+   const source=(window.__cinemaResults||[]).find(x=>String(x.id||x.imdb_id)===id&&type(x)===k);
+   if(source&&!saved.some(x=>String(x.id||x.imdb_id)===id&&type(x)===k)){saved.unshift({...source});saveList();b.textContent='در فهرست توست';b.classList.add('secondary')}
+  }else{saved=saved.filter(x=>!(String(x.id||x.imdb_id)===id&&type(x)===k));saveList();renderResults(window.__cinemaResults||[])}
+ }))}
+ function renderResults(rows){window.__cinemaResults=rows;$('cinemaCount').textContent=rows.length?faCount(rows.length)+' نتیجه':'';$('cinemaResults').innerHTML=rows.length?rows.map(x=>card(x,saved.some(s=>String(s.id||s.imdb_id)===String(x.id||x.imdb_id)&&type(s)===type(x)))).join(''):'<div class="empty">نتیجه‌ای پیدا نشد. عبارت دیگری را امتحان کن.</div>';bindCards($('cinemaResults'))}
+ function faCount(n){return new Intl.NumberFormat('fa-IR').format(n)}
+ function renderSaved(){$('watchCount').textContent=saved.length?faCount(saved.length)+' عنوان':'';$('watchlist').innerHTML=saved.length?saved.map(x=>card(x,true)).join(''):'<div class="empty">هنوز چیزی به فهرستت اضافه نکرده‌ای.</div>';bindCards($('watchlist'))}
+ async function request(path){
+  let last;
+  for(const base of BASES){try{const r=await fetch(base+path,{headers:{accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(d.ok===false)throw new Error(d.error||'پاسخ نامعتبر سرویس');return d}catch(e){last=e}}
+  throw new Error('سرویس دریافت اطلاعات فعلاً پاسخ نمی‌دهد. کمی بعد دوباره امتحان کن. ('+(last?.message||'خطای شبکه')+')');
+ }
+ function normalise(rows,k){return (rows||[]).filter(x=>!adult(x)).map(x=>({...x,media_type:k||type(x),id:x.id||x.imdb_id||x.imdbId})).filter(x=>x.id&&title(x)!=='بدون عنوان')}
+ async function loadTrending(){
+  $('cinemaHeading').textContent='محبوب‌های سینما';$('cinemaResults').innerHTML='<div class="cinema-loading">در حال دریافت فیلم‌ها و سریال‌ها…</div>';
+  try{const [m,s]=await Promise.all([request('/trending/movie?limit=20'),request('/trending/series?limit=20')]);const rows=[...normalise(m.metas,'movie'),...normalise(s.metas,'series')];renderResults(rows.slice(0,30))}
+  catch(e){$('cinemaResults').innerHTML='<div class="cinema-error">'+esc(e.message)+'</div>'}
+ }
+ async function search(){
+  const q=$('cinemaQuery').value.trim();if(!q){loadTrending();return}
+  $('cinemaHeading').textContent='نتایج جست‌وجو';$('cinemaResults').innerHTML='<div class="cinema-loading">در حال جست‌وجو…</div>';
+  try{
+   const t=$('cinemaType').value;
+   const types=t==='multi'?['movie','series']:[t==='tv'?'series':t];
+   const results=await Promise.all(types.map(k=>request('/search?q='+encodeURIComponent(q)+'&type='+k)));
+   const rows=types.flatMap((k,i)=>normalise(results[i].metas,k));
+   renderResults(rows.slice(0,40));
+  }catch(e){$('cinemaResults').innerHTML='<div class="cinema-error">'+esc(e.message)+'</div>'}
+ }
+ function init(){
+  if(!initialized){initialized=true;
+   $('tmdbStatus').textContent='اتصال بدون توکن فعال است. برای دریافت اطلاعات فقط اینترنت لازم داری.';
+   $('cinemaSearch').onclick=search;$('cinemaTrending').onclick=loadTrending;
+   $('cinemaQuery').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+  }
+  renderSaved();
+  if(!$('cinemaResults').dataset.loaded){$('cinemaResults').dataset.loaded='1';loadTrending()}
+ }
  window.LeisureCinema={init,search,loadTrending};
 })();
 </script>
