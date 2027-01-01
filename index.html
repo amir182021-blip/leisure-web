@@ -237,4 +237,71 @@ input:focus,select:focus,textarea:focus{border-color:#e65a6b;box-shadow:0 0 0 3p
 })();
 </script>
 
-</body></html>
+
+<style id="leisure-ai-style">
+.ai-hub{margin:20px 0 12px;padding:16px;border:1px solid #43516e;border-radius:22px;background:radial-gradient(circle at 100% 0,#29395c 0,transparent 42%),linear-gradient(145deg,#17263d,#0e1828);box-shadow:0 14px 35px #0003}
+.ai-head{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.ai-orb{width:43px;height:43px;flex:0 0 43px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#f04b60,#8e2345);font-size:23px;box-shadow:0 5px 20px #e63b4f44}
+.ai-head h2{font-size:17px;margin:0}.ai-head p{font-size:11px;color:#aebdd4;margin:1px 0}
+.ai-suggestions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}
+.ai-suggestions button{font-size:11px;padding:8px 10px}
+.ai-recommendation{padding:12px;border:1px solid #354a68;background:#101c2e;border-radius:15px;margin:10px 0}
+.ai-recommendation h3{font-size:14px;margin:0 0 5px}.ai-recommendation p{font-size:12px;color:#b7c6dc;margin:3px 0}
+.ai-chatlog{max-height:260px;overflow:auto;display:grid;gap:8px;margin:12px 0}
+.ai-msg{padding:10px 12px;border-radius:14px;background:#1d2d45;font-size:12px;white-space:pre-wrap}
+.ai-msg.user{background:#4b263a;border:1px solid #854056}
+.ai-compose{display:grid;grid-template-columns:1fr auto;gap:7px}
+.ai-compose input{min-width:0}.ai-footnote{font-size:10px;color:#91a4bf;margin-top:8px}
+</style>
+<section class="ai-hub" id="leisureAi">
+ <div class="ai-head"><div class="ai-orb">✦</div><div><h2>دستیار هوشمند Leisure</h2><p>کشف تجربه‌های تازه، با توجه به علایق ثبت‌شده‌ات</p></div></div>
+ <div id="aiIntro" class="muted">از فعالیت‌هایت الگو می‌گیرد و برای وقت آزادت ایده می‌سازد.</div>
+ <div class="ai-suggestions"><button class="secondary" data-ai="recommend">یه تفریح تازه پیشنهاد بده</button><button class="secondary" data-ai="week">برنامه تفریحی این هفته</button><button class="secondary" data-ai="discover">علایقم رو تحلیل کن</button><button class="secondary" data-ai="surprise">غافلگیرم کن</button></div>
+ <div class="ai-recommendation" id="aiResult"><h3>✧ پیشنهاد امروز</h3><p>برای دریافت پیشنهاد، یکی از گزینه‌های بالا را انتخاب کن.</p></div>
+ <div class="ai-chatlog" id="aiChat" aria-live="polite"><div class="ai-msg">سلام! من دستیار Leisure هستم. بگو چه حال‌وهوایی داری یا چقدر وقت آزاد داری تا یک ایده مناسب پیدا کنیم.</div></div>
+ <form class="ai-compose" id="aiForm"><input id="aiPrompt" maxlength="300" placeholder="مثلاً امشب دو ساعت وقت دارم..." aria-label="پیام به دستیار"><button type="submit">ارسال</button></form>
+ <p class="ai-footnote">حالت فعلی: هوشمندی محلی و خصوصی؛ اطلاعاتت از دستگاه خارج نمی‌شود. اتصال به مدل مولد پس از راه‌اندازی سرور امن فعال می‌شود.</p>
+</section>
+<script>
+(function(){
+ const el=id=>document.getElementById(id);
+ const pool={
+  'بازی':['یک بازی کوتاه داستانی را شروع کن','یک چالش تازه در بازی محبوبت بساز','یک ژانر بازی متفاوت را امتحان کن'],
+  'فیلم و سریال':['یک فیلم معمایی انتخاب کن','یک قسمت از یک مستند طبیعت ببین','یک فیلم علمی‌تخیلی با جهان‌سازی قوی تماشا کن'],
+  'کتاب':['یک داستان کوتاه علمی‌تخیلی بخوان','۲۰ دقیقه وارد یک دنیای داستانی تازه شو'],
+  'موسیقی':['یک پلی‌لیست با حال‌وهوای تازه بساز','یک سبک موسیقی ناآشنا کشف کن'],
+  'گردش':['یک مسیر تازه در محله‌ات کشف کن','یک گردش کوتاه عکاسی برنامه‌ریزی کن'],
+  'ورزش':['یک فعالیت ورزشی سبک و سرگرم‌کننده انتخاب کن','یک بازی گروهی دوستانه ترتیب بده'],
+  'یادگیری':['یک مهارت سرگرم‌کننده را با پروژه کوچک امتحان کن','یک موضوع علمی عجیب را کشف کن'],
+  'اجتماعی':['یک بازی گروهی با خانواده یا دوستان انجام بده','با یک دوست برای تجربه‌ای تازه هماهنگ کن'],
+  'تجربه جدید':['یک غذای تازه با خانواده درست کن','یک سرگرمی خلاقانه جدید را امتحان کن'],
+  'سایر':['یک تجربه کوچک و متفاوت برای امروز انتخاب کن']
+ };
+ const all=()=>Array.isArray(window.items)?window.items:[];
+ const countByCat=()=>{let o={};all().forEach(x=>o[x.category]=(o[x.category]||0)+1);return o};
+ const choose=(arr)=>arr[Math.floor(Math.random()*arr.length)];
+ function analyze(){let xs=all(),done=xs.filter(x=>x.status==='done'),counts=countByCat(),top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0],least=Object.keys(pool).filter(k=>!counts[k]||counts[k]===0);return {xs,done,counts,top,least}}
+ function recommendation(surprise){let a=analyze(),cat;if(surprise)cat=choose(Object.keys(pool));else if(a.least.length)cat=choose(a.least);else cat=choose(Object.keys(pool).sort((x,y)=>(a.counts[x]||0)-(a.counts[y]||0)).slice(0,4));let idea=choose(pool[cat]);return {cat,idea,reason:a.top?'چون بیشتر فعالیت‌های ثبت‌شده‌ات در دسته «'+a.top[0]+'» بوده، این بار تنوع را هم وارد برنامه می‌کنیم.':'هنوز داده زیادی ندارم؛ این پیشنهاد برای شروع کشف سلیقه‌ات است.'}}
+ function show(title,body){el('aiResult').innerHTML='<h3>'+title+'</h3><p>'+body+'</p>'}
+ function msg(t,who){let d=document.createElement('div');d.className='ai-msg'+(who?' user':'');d.textContent=t;el('aiChat').append(d);el('aiChat').scrollTop=el('aiChat').scrollHeight}
+ function act(kind){
+  let a=analyze();
+  if(kind==='recommend'||kind==='surprise'){let r=recommendation(kind==='surprise');show('✦ '+r.idea,'دسته پیشنهادی: '+r.cat+'؛ '+r.reason);msg('پیشنهاد من: '+r.idea+'\nدسته: '+r.cat+'\n'+r.reason)}
+  if(kind==='discover'){let top=a.top?a.top[0]:'هنوز مشخص نیست',done=a.done.length;let text='تا الان '+done+' تجربه را تکمیل کرده‌ای. دسته پرتکرار: '+top+'. '+(a.least.length?'برای تنوع، این دسته‌ها را کمتر تجربه کرده‌ای: '+a.least.slice(0,4).join('، '):'تقریباً از همه دسته‌ها تجربه ثبت کرده‌ای.');show('تحلیل علایق تو',text);msg(text)}
+  if(kind==='week'){let r=recommendation(false),second=recommendation(true);let text='برنامه پیشنهادی منعطف:\n۱) '+r.idea+'\n۲) '+second.idea+'\n۳) یک زمان آزاد برای انتخاب دلخواه خودت نگه دار.\nاین برنامه را می‌توانی دستی به تقویم اضافه کنی.';show('برنامه هفتگی پیشنهادی',text);msg(text)}
+ }
+ document.querySelectorAll('[data-ai]').forEach(b=>b.addEventListener('click',()=>act(b.dataset.ai)));
+ el('aiForm').addEventListener('submit',e=>{e.preventDefault();let q=el('aiPrompt').value.trim();if(!q)return;el('aiPrompt').value='';msg(q,true);let lower=q.toLowerCase(),r=recommendation(false),answer;
+ if(/بازی|گیم|game/.test(lower))answer='برای حال‌وهوای بازی: '+choose(pool['بازی']);
+ else if(/فیلم|سریال|سینما/.test(lower))answer='برای تماشای امشب: '+choose(pool['فیلم و سریال']);
+ else if(/کتاب|مطالعه/.test(lower))answer='ایده کتاب‌خوانی: '+choose(pool['کتاب']);
+ else if(/خسته|حوصله|بی.?حوصله/.test(lower))answer='بیا یک تجربه کم‌دردسر انتخاب کنیم: '+r.idea;
+ else if(/ساعت|دقیقه|وقت|زمان/.test(lower))answer='با توجه به وقت آزادت، یک فعالیت اصلی و یک گزینه کوتاه انتخاب کن. پیشنهاد من: '+r.idea+' اگر مدت دقیق را بگویی می‌توانم برنامه را جمع‌وجورتر کنم.';
+ else answer='از چیزهایی که ثبت کرده‌ای، پیشنهاد می‌کنم این بار تنوع بدهی: '+r.idea+'\nمی‌توانی درباره بازی، فیلم، کتاب، گردش یا حال‌وهوایت دقیق‌تر بگویی.';
+ msg(answer);show('پاسخ دستیار',answer);
+ });
+ // Secure backend adapter: a same-origin server can be attached later without exposing credentials in this static app.
+ window.LeisureAI={mode:'local',async ask(message){const endpoint=window.LEISURE_AI_ENDPOINT;if(!endpoint)return {mode:'local',message:'اتصال مدل مولد هنوز پیکربندی نشده است.',suggestion:recommendation(false)};const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,history:all().map(x=>({title:x.title,category:x.category,status:x.status,date:x.date}))})});if(!response.ok)throw new Error('AI endpoint unavailable');return {mode:'remote',data:await response.json()}}};
+})();
+</script>
+\n</body></html>
