@@ -12,8 +12,25 @@
 <header class="top"><div class="brand">Leisure <small>وقت زندگی، با برنامه‌ای که خودت می‌سازی</small></div><div class="actions"><button class="secondary" id="themeBtn" aria-label="تغییر ظاهر">◐</button><button id="addTop">＋ ثبت تفریح</button></div></header>
 <section class="hero"><h1 id="greeting">برای وقت آزادت برنامه بساز.</h1><p>تفریح‌هایی که دوست داری را ثبت کن، برنامه‌ریزی کن و خاطره‌شان را نگه دار.</p></section>
 <section class="stats"><div class="stat"><b id="total">۰</b><span>کل تفریحات</span></div><div class="stat"><b id="done">۰</b><span>انجام‌شده</span></div><div class="stat"><b id="planned">۰</b><span>در برنامه</span></div></section>
-<nav class="tabs"><button class="active" data-tab="home">خانه</button><button class="secondary" data-tab="calendar">تقویم</button><button class="secondary" data-tab="all">همه تفریحات</button><button class="secondary" data-tab="backup">پشتیبان‌گیری</button></nav>
+<nav class="tabs"><button class="active" data-tab="home">خانه</button><button class="secondary" data-tab="cinema">سینما</button><button class="secondary" data-tab="calendar">تقویم</button><button class="secondary" data-tab="all">همه تفریحات</button><button class="secondary" data-tab="backup">بیشتر</button></nav>
 <section id="homeView"><div class="section-head"><h2>برنامه‌های نزدیک</h2><button class="secondary" id="addHome">＋ افزودن</button></div><div id="upcoming" class="grid"></div><div class="section-head"><h2>تازه‌ها</h2></div><div id="recent" class="grid"></div></section>
+<section id="cinemaView" class="hidden">
+ <div class="section-head"><div><h2>🎬 دنیای سینما</h2><p class="muted">فیلم و سریال‌های تازه را کشف کن و به فهرست تماشا اضافه کن.</p></div></div>
+ <div class="panel cinema-tools">
+  <div class="field"><label for="tmdbToken">کلید دسترسی TMDB (Read Access Token)</label><input id="tmdbToken" type="password" autocomplete="off" placeholder="توکن را اینجا وارد کن"></div>
+  <div class="cinema-actions"><button id="saveTmdb">ذخیره روی همین دستگاه</button><button class="secondary" id="clearTmdb">پاک‌کردن</button></div>
+  <p id="tmdbStatus" class="muted cinema-note">برای دریافت پوسترها، توکن شخصی TMDB لازم است. این مقدار فقط در حافظه مرورگر همین دستگاه ذخیره می‌شود.</p>
+ </div>
+ <div class="cinema-search panel">
+  <div class="field"><label for="cinemaQuery">جست‌وجوی فیلم یا سریال</label><input id="cinemaQuery" placeholder="مثلاً Interstellar یا Dark" maxlength="100"></div>
+  <div class="cinema-actions"><select id="cinemaType" aria-label="نوع جست‌وجو"><option value="multi">همه</option><option value="movie">فیلم</option><option value="tv">سریال</option></select><button id="cinemaSearch">جست‌وجو</button><button class="secondary" id="cinemaTrending">محبوب‌ها</button></div>
+ </div>
+ <div class="section-head"><h2 id="cinemaHeading">محبوب‌های این هفته</h2><span id="cinemaCount" class="muted"></span></div>
+ <div id="cinemaResults" class="poster-grid"><div class="empty">ابتدا توکن TMDB را ذخیره کن و بعد محبوب‌ها یا جست‌وجو را بزن.</div></div>
+ <div class="section-head"><h2>فهرست تماشای من</h2><span id="watchCount" class="muted"></span></div>
+ <div id="watchlist" class="poster-grid"><div class="empty">هنوز چیزی به فهرستت اضافه نکرده‌ای.</div></div>
+ <p class="cinema-credit">اطلاعات و تصاویر با استفاده از TMDB ارائه می‌شوند. این محصول توسط TMDB تأیید یا حمایت نشده است.</p>
+</section>
 <section id="calendarView" class="hidden panel"><div class="section-head"><h2>تقویم شمسی</h2><button class="secondary" id="todayBtn">امروز</button></div><div class="calendar-nav"><button class="secondary" id="prevMonth">ماه قبل</button><b id="monthLabel"></b><button class="secondary" id="nextMonth">ماه بعد</button></div><div id="calendar" class="calendar"></div><div class="section-head"><h2 id="selectedLabel">فعالیت‌های این روز</h2></div><div id="dayActivities"></div></section>
 <section id="allView" class="hidden"><div class="section-head"><h2>کتابخانه تفریحات</h2><button id="addAll">＋ ثبت تفریح</button></div><div class="formgrid"><div class="field"><label>جستجو</label><input id="search" placeholder="نام یا توضیحات..."></div><div class="field"><label>دسته‌بندی</label><select id="filter"><option value="">همه دسته‌ها</option><option>بازی</option><option>فیلم و سریال</option><option>کتاب</option><option>موسیقی</option><option>گردش</option><option>ورزش</option><option>یادگیری</option><option>سایر</option></select></div></div><div id="allList" class="grid"></div></section>
 <section id="backupView" class="hidden panel"><h2>پشتیبان‌گیری از اطلاعات</h2><p class="muted">اطلاعات این نسخه روی همین دستگاه ذخیره می‌شود. برای انتقال به دستگاه دیگر، فایل پشتیبان بگیر.</p><div class="sheet-actions"><button id="exportBtn">دریافت فایل پشتیبان</button><button class="secondary" id="importBtn">بازیابی فایل</button><input id="fileInput" type="file" accept="application/json" class="hidden"></div><p class="muted" id="backupMsg"></p></section>
@@ -36,7 +53,7 @@ function openForm(x){$('activityForm').reset();$('editId').value=x?.id||'';$('fo
 function closeForm(){$('modal').classList.remove('show')}
 $('activityForm').addEventListener('submit',e=>{e.preventDefault();let id=$('editId').value;let old=items.find(x=>x.id===id);let x={id:id||crypto.randomUUID(),title:$('title').value.trim(),category:$('category').value,status:$('status').value,date:$('date').value,duration:$('duration').value?Number($('duration').value):null,notes:$('notes').value.trim(),created:old?.created||Date.now()};if(!x.title)return;if(old)items=items.map(a=>a.id===id?x:a);else items.unshift(x);closeForm();save()});
 function editItem(id){let x=items.find(a=>a.id===id);if(x)openForm(x)}function removeItem(id){if(confirm('این تفریح حذف شود؟')){items=items.filter(x=>x.id!==id);save()}}function toggleDone(id){items=items.map(x=>x.id===id?{...x,status:x.status==='done'?'planned':'done'}:x);save()}
-function switchTab(t){tab=t;['home','calendar','all','backup'].forEach(k=>$(k+'View').classList.toggle('hidden',k!==t));document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===t);b.classList.toggle('secondary',b.dataset.tab!==t)});render()}
+function switchTab(t){tab=t;['home','cinema','calendar','all','backup'].forEach(k=>{const v=$(k+'View');if(v)v.classList.toggle('hidden',k!==t)});document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===t);b.classList.toggle('secondary',b.dataset.tab!==t)});render();if(t==='cinema'&&window.LeisureCinema)window.LeisureCinema.init()}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));['addTop','addHome','addAll'].forEach(id=>$(id).onclick=()=>openForm());$('cancel').onclick=closeForm;$('modal').onclick=e=>{if(e.target===$('modal'))closeForm()};$('search').oninput=render;$('filter').onchange=render;
 function drawCalendar(){let y=viewDate.getFullYear(),m=viewDate.getMonth(),first=new Date(y,m,1),offset=(first.getDay()+1)%7,days=new Date(y,m+1,0).getDate();$('monthLabel').textContent=new Intl.DateTimeFormat('fa-IR',{year:'numeric',month:'long'}).format(first);let out=['ش','ی','د','س','چ','پ','ج'].map(d=>'<div class="dow">'+d+'</div>').join('');for(let i=0;i<offset;i++)out+='<div></div>';for(let d=1;d<=days;d++){let dt=iso(new Date(y,m,d)),has=items.some(x=>x.date===dt);out+='<button class="day '+(dt===iso(new Date())?'today ':'')+(has?'has ':'')+(dt===selectedDate?'selected':'')+'" data-day="'+dt+'">'+fa(d)+'</button>'}$('calendar').innerHTML=out;document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{selectedDate=b.dataset.day;drawCalendar()});$('selectedLabel').textContent='فعالیت‌های '+persianDate(selectedDate);let day=items.filter(x=>x.date===selectedDate);$('dayActivities').innerHTML=day.length?'<div class="grid">'+day.map(card).join('')+'</div>':'<p class="muted">برای این روز فعالیتی ثبت نشده است.</p>'}
 $('prevMonth').onclick=()=>{viewDate=new Date(viewDate.getFullYear(),viewDate.getMonth()-1,1);drawCalendar()};$('nextMonth').onclick=()=>{viewDate=new Date(viewDate.getFullYear(),viewDate.getMonth()+1,1);drawCalendar()};$('todayBtn').onclick=()=>{viewDate=new Date();selectedDate=iso(new Date());drawCalendar()};
@@ -229,7 +246,7 @@ input:focus,select:focus,textarea:focus{border-color:#e65a6b;box-shadow:0 0 0 3p
  }
  if(!document.querySelector('.leisure-bottom-nav')){
   const nav=document.createElement('nav');nav.className='leisure-bottom-nav';nav.setAttribute('aria-label','ناوبری اصلی');
-  nav.innerHTML='<button data-go="home" class="active"><span>⌂</span>خانه</button><button data-go="calendar"><span>▦</span>تقویم</button><button data-go="all"><span>✦</span>کتابخانه</button><button data-go="backup"><span>☷</span>بیشتر</button>';
+  nav.innerHTML='<button data-go="home" class="active"><span>⌂</span>خانه</button><button data-go="cinema"><span>▣</span>سینما</button><button data-go="calendar"><span>▦</span>تقویم</button><button data-go="all"><span>✦</span>کتابخانه</button><button data-go="backup"><span>☷</span>بیشتر</button>';
   document.body.append(nav);
   nav.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{if(typeof switchTab==='function')switchTab(b.dataset.go);nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));window.scrollTo({top:0,behavior:'smooth'})}));
   document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.go===b.dataset.tab))));
@@ -365,4 +382,44 @@ input:focus,select:focus,textarea:focus{border-color:#f45a70;box-shadow:0 0 0 3p
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
-\n</body></html>
+\n
+<style id="leisure-cinema-style">
+.cinema-tools,.cinema-search{padding:15px;margin:12px 0;border-radius:18px}.cinema-tools{background:linear-gradient(145deg,#172940,#101a2b);border:1px solid #344b68}
+.cinema-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px}.cinema-actions select{min-width:100px}.cinema-note,.cinema-credit{font-size:10px;line-height:1.8;margin:9px 0 0;color:#9eafc5}
+.poster-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 22px}
+.poster-card{overflow:hidden;border-radius:16px;background:linear-gradient(150deg,#17263b,#101a29);border:1px solid #2c4059;min-width:0}
+.poster-card img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:#0b1421}
+.poster-placeholder{aspect-ratio:2/3;display:grid;place-items:center;color:#8fa2bc;background:linear-gradient(145deg,#1a2b42,#0d1726);font-size:34px}
+.poster-info{padding:10px}.poster-info h3{font-size:13px;line-height:1.6;margin:0 0 4px}.poster-meta{font-size:10px;color:#9eafc5;margin-bottom:7px}
+.poster-info p{font-size:10px;color:#b9c7d9;line-height:1.7;margin:6px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.poster-info button{width:100%;font-size:10px;padding:8px;margin-top:6px}
+.cinema-loading{padding:24px;text-align:center;color:#b8c7dc}.cinema-error{padding:15px;border:1px solid #764154;border-radius:14px;color:#ffd2da;background:#3b1d2a;font-size:12px}
+@media(min-width:650px){.poster-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
+@media(min-width:980px){.poster-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+</style>
+<script id="leisure-cinema-script">
+(function(){
+ const $=id=>document.getElementById(id), TOKEN_KEY='leisure.tmdb.token.v1', LIST_KEY='leisure.watchlist.v1';
+ let token=localStorage.getItem(TOKEN_KEY)||'', saved=[];try{saved=JSON.parse(localStorage.getItem(LIST_KEY)||'[]')}catch(e){saved=[]}
+ let initialized=false;
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const img=p=>p&&/^\/[A-Za-z0-9._/-]+$/.test(p)?'https://image.tmdb.org/t/p/w342'+p:'';
+ const year=x=>(x.release_date||x.first_air_date||'').slice(0,4)||'سال نامشخص';
+ const kind=x=>x.media_type==='tv'?'سریال':x.media_type==='movie'?'فیلم':(x.name?'سریال':'فیلم');
+ function status(t){$('tmdbStatus').textContent=t}
+ function saveList(){localStorage.setItem(LIST_KEY,JSON.stringify(saved));renderSaved()}
+ function card(x,isSaved){
+  const poster=img(x.poster_path),title=x.title||x.name||'بدون عنوان',rating=Number(x.vote_average||0).toFixed(1);
+  return '<article class="poster-card">'+(poster?'<img loading="lazy" src="'+poster+'" alt="'+esc(title)+'" onerror="this.outerHTML=\'<div class=&quot;poster-placeholder&quot;>🎞</div>\'">':'<div class="poster-placeholder">🎞</div>')+'<div class="poster-info"><h3>'+esc(title)+'</h3><div class="poster-meta">'+kind(x)+' · '+esc(year(x))+' · ★ '+rating+'</div><p>'+esc(x.overview||'خلاصه‌ای برای این عنوان ثبت نشده است.')+'</p><button class="'+(isSaved?'secondary':'')+'" data-cinema-action="'+(isSaved?'remove':'add')+'" data-cinema-id="'+x.id+'" data-cinema-type="'+(x.media_type|| (x.name?'tv':'movie'))+'">'+(isSaved?'حذف از فهرست':'＋ افزودن به فهرست')+'</button></div></article>';
+ }
+ function bindCards(root){root.querySelectorAll('[data-cinema-action]').forEach(b=>b.addEventListener('click',()=>{let id=Number(b.dataset.cinemaId),type=b.dataset.cinemaType;if(b.dataset.cinemaAction==='add'){let source=window.__cinemaResults?.find(x=>Number(x.id)===id&&((x.media_type|| (x.name?'tv':'movie'))===type));if(source&&!saved.some(x=>x.id===id&&x.media_type===type)){saved.unshift({...source,media_type:type});saveList();b.textContent='در فهرست توست';b.classList.add('secondary')}}else{saved=saved.filter(x=>!(x.id===id&&x.media_type===type));saveList();renderResults(window.__cinemaResults||[])}}))}
+ function renderResults(rows){window.__cinemaResults=rows;$('cinemaCount').textContent=rows.length?rows.length+' نتیجه':'';$('cinemaResults').innerHTML=rows.length?rows.map(x=>card(x,saved.some(s=>s.id===x.id&&s.media_type===(x.media_type||(x.name?'tv':'movie'))))).join(''):'<div class="empty">نتیجه‌ای پیدا نشد. عبارت دیگری را امتحان کن.</div>';bindCards($('cinemaResults'))}
+ function renderSaved(){$('watchCount').textContent=saved.length?saved.length+' عنوان':'';$('watchlist').innerHTML=saved.length?saved.map(x=>card(x,true)).join(''):'<div class="empty">هنوز چیزی به فهرستت اضافه نکرده‌ای.</div>';bindCards($('watchlist'))}
+ async function request(path){if(!token)throw new Error('ابتدا توکن TMDB را وارد و ذخیره کن.');const r=await fetch('https://api.themoviedb.org/3'+path,{headers:{Authorization:'Bearer '+token,accept:'application/json'}});if(!r.ok){if(r.status===401)throw new Error('توکن معتبر نیست؛ مقدار را بررسی کن.');if(r.status===429)throw new Error('درخواست‌ها زیاد شده‌اند؛ کمی بعد دوباره تلاش کن.');throw new Error('دریافت اطلاعات ناموفق بود ('+r.status+').')}return r.json()}
+ async function loadTrending(){ $('cinemaHeading').textContent='محبوب‌های این هفته';$('cinemaResults').innerHTML='<div class="cinema-loading">در حال دریافت پوسترها…</div>';try{let d=await request('/trending/all/week?language=fa-IR');renderResults((d.results||[]).filter(x=>x.media_type==='movie'||x.media_type==='tv'))}catch(e){$('cinemaResults').innerHTML='<div class="cinema-error">'+esc(e.message)+'</div>'}}
+ async function search(){let q=$('cinemaQuery').value.trim();if(!q){loadTrending();return}$('cinemaHeading').textContent='نتایج جست‌وجو';$('cinemaResults').innerHTML='<div class="cinema-loading">در حال جست‌وجو…</div>';try{let type=$('cinemaType').value,endpoint=type==='multi'?'/search/multi':'/search/'+type;let d=await request(endpoint+'?query='+encodeURIComponent(q)+'&include_adult=false&language=fa-IR&page=1');renderResults((d.results||[]).filter(x=>x.media_type!=='person'))}catch(e){$('cinemaResults').innerHTML='<div class="cinema-error">'+esc(e.message)+'</div>'}}
+ function init(){if(!initialized){initialized=true;$('tmdbToken').value=token;$('saveTmdb').onclick=()=>{token=$('tmdbToken').value.trim();if(token){localStorage.setItem(TOKEN_KEY,token);status('توکن روی همین دستگاه ذخیره شد. حالا می‌توانی جست‌وجو کنی.');loadTrending()}else status('توکن خالی است.')};$('clearTmdb').onclick=()=>{token='';localStorage.removeItem(TOKEN_KEY);$('tmdbToken').value='';status('توکن از این دستگاه پاک شد.');$('cinemaResults').innerHTML='<div class="empty">برای دریافت پوسترها، توکن TMDB را وارد کن.</div>'};$('cinemaSearch').onclick=search;$('cinemaTrending').onclick=loadTrending;$('cinemaQuery').addEventListener('keydown',e=>{if(e.key==='Enter')search()})}renderSaved();if(token&&$('cinemaResults').textContent.includes('ابتدا توکن'))loadTrending()}
+ window.LeisureCinema={init,search,loadTrending};
+})();
+</script>
+</body></html>
