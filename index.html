@@ -277,7 +277,7 @@ input:focus,select:focus,textarea:focus{border-color:#e65a6b;box-shadow:0 0 0 3p
   'تجربه جدید':['یک غذای تازه با خانواده درست کن','یک سرگرمی خلاقانه جدید را امتحان کن'],
   'سایر':['یک تجربه کوچک و متفاوت برای امروز انتخاب کن']
  };
- const all=()=>Array.isArray(window.items)?window.items:[];
+ const all=()=>Array.isArray(items)?items:[];
  const countByCat=()=>{let o={};all().forEach(x=>o[x.category]=(o[x.category]||0)+1);return o};
  const choose=(arr)=>arr[Math.floor(Math.random()*arr.length)];
  function analyze(){let xs=all(),done=xs.filter(x=>x.status==='done'),counts=countByCat(),top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0],least=Object.keys(pool).filter(k=>!counts[k]||counts[k]===0);return {xs,done,counts,top,least}}
